@@ -1,0 +1,166 @@
+name: CI/CD TaskFlow (Maven)
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+  checks: write
+
+jobs:
+
+  # =========================
+  # BUILD
+  # =========================
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: maven
+
+      - name: Compilar projeto
+        run: mvn clean compile -DskipTests
+
+      - name: Gerar JAR
+        run: mvn package -DskipTests
+
+      - name: Upload do JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: taskflow-jar
+          path: target/*.jar
+          retention-days: 7
+
+  # =========================
+  # TESTES
+  # =========================
+  test:
+    name: Testes Unitários
+    needs: build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: maven
+
+      - name: Rodar testes
+        run: mvn clean test
+
+      - name: Publicar resultados dos testes
+        uses: dorny/test-reporter@v1
+        if: always()
+        with:
+          name: Resultados JUnit
+          path: target/surefire-reports/*.xml
+          reporter: java-junit
+          fail-on-error: true
+
+      - name: Upload relatório de testes
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: relatorio-testes
+          path: target/surefire-reports/
+          retention-days: 7
+
+  # =========================
+  # COBERTURA
+  # =========================
+  coverage:
+    name: Cobertura de Código
+    needs: build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: maven
+
+      - name: Rodar testes com cobertura
+        run: mvn clean verify
+
+      - name: Upload relatório JaCoCo
+        uses: actions/upload-artifact@v4
+        with:
+          name: jacoco-report
+          path: target/site/jacoco/
+          retention-days: 7
+
+  # =========================
+  # NOTIFICAÇÃO
+  # =========================
+  notification:
+    name: Notificação
+    needs: coverage
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Rodar script de notificação
+        run: |
+          chmod +x src/shell.sh
+          sh src/shell.sh
+
+  # =========================
+  # DEPLOY
+  # =========================
+  deploy:
+    name: Deploy GitHub Pages
+    needs: [test, coverage]
+    runs-on: ubuntu-latest
+
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: maven
+
+      - name: Gerar site Maven
+        run: mvn clean verify site
+
+      - name: Upload site
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: target/site/
+
+      - name: Deploy Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
