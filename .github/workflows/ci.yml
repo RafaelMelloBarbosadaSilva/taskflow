@@ -118,17 +118,25 @@ jobs:
   # =========================
   notification:
     name: Notificação
-    needs: coverage
+    needs: [ build, test, coverage, deploy ]
+    if: always()
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Rodar script de notificação
-        run: |
-          chmod +x src/shell.sh
-          sh src/shell.sh
+      - name: Enviar e-mail com resultado do pipeline
+        uses: dawidd6/action-send-mail@v3
+        with:
+          server_address: ${{ secrets.MAIL_SERVER }}
+          server_port: ${{ secrets.MAIL_PORT }}
+          username: ${{ secrets.MAIL_USERNAME }}
+          password: ${{ secrets.MAIL_PASSWORD }}
+          subject: "Resultado do pipeline TaskFlow - ${{ job.status }}"
+          to: ${{ secrets.MAIL_TO }}
+          from: ${{ secrets.MAIL_USERNAME }}
+          body: |
+            O pipeline do TaskFlow foi finalizado.
+            Status do job de notificação: ${{ job.status }}
+            Repositório: ${{ github.repository }}
+            Commit: ${{ github.sha }}
 
   # =========================
   # DEPLOY
