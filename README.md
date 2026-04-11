@@ -1,7 +1,8 @@
 # Taskflow Core
 
-![CI](https://github.com/RafaelMelloBarbosadaSilva/taskflow/actions/workflows/ci.yml/badge.svg)
-
+![Build](https://github.com/USER/REPO/actions/workflows/build.yml/badge.svg)
+![Testes](https://github.com/USER/REPO/actions/workflows/test.yml/badge.svg)
+![Deploy](https://github.com/USER/REPO/actions/workflows/deploy.yml/badge.svg)
 ![Coverage](https://img.shields.io/badge/coverage-JaCoCo-blue)
 
 Projeto em Java para gerenciamento de tarefas, desenvolvido para a disciplina de Engenharia de Software.
